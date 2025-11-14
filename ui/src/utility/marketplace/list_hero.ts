@@ -1,3 +1,4 @@
+import { Transaction } from "@mysten/sui/transactions";
 export const listHero = (
   packageId: string,
   heroId: string,

@@ -1,3 +1,4 @@
+import { Transaction } from "@mysten/sui/transactions";
 export const createArena = (packageId: string, heroId: string) => {
   const tx = new Transaction();
 
