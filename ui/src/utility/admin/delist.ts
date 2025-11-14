@@ -1,19 +1,46 @@
-import { Transaction } from "@mysten/sui/transactions";
-
 export const delist = (
   packageId: string,
   listHeroId: string,
-  adminCapId: string,
+  adminCapId: string
 ) => {
   const tx = new Transaction();
 
-  // TODO: Add moveCall to delist a hero (Admin only)
-  // Function: `${packageId}::marketplace::delist`
-  // Arguments: adminCapId (object), listHeroId (object)
-    // Hints:
-    // Use tx.object() for both objects
-    // This requires admin capability verification
-    // Returns the hero to the original seller
+  // Admin delist a hero
+  tx.moveCall({
+    target: `${packageId}::marketplace::delist`,
+    arguments: [
+      tx.object(adminCapId),
+      tx.object(listHeroId)
+    ],
+  });
+
+  return tx;
+};
+
+// ============================================
+// 8. CHANGE PRICE (ADMIN)
+// ui/src/utility/admin/change_price.ts
+// ============================================
+export const changePrice = (
+  packageId: string,
+  listHeroId: string,
+  newPriceInSui: string,
+  adminCapId: string
+) => {
+  const tx = new Transaction();
+
+  // Convert SUI to MIST (1 SUI = 1,000,000,000 MIST)
+  const newPriceInMist = BigInt(parseFloat(newPriceInSui) * 1_000_000_000);
+
+  // Change the price
+  tx.moveCall({
+    target: `${packageId}::marketplace::change_the_price`,
+    arguments: [
+      tx.object(adminCapId),
+      tx.object(listHeroId),
+      tx.pure.u64(newPriceInMist)
+    ],
+  });
 
   return tx;
 };

@@ -1,55 +1,78 @@
 module challenge::arena;
 
-use challenge::hero::Hero;
-use sui::event;
+use challenge::hero::{Self as hero, Hero};
 
-// ========= STRUCTS =========
-
-public struct Arena has key, store {
-    id: UID,
+/// Arena struct for battles
+public struct Arena has key {
+    id: sui::object::UID,
     warrior: Hero,
     owner: address,
 }
 
-// ========= EVENTS =========
-
+/// Event emitted when an arena is created
 public struct ArenaCreated has copy, drop {
-    arena_id: ID,
+    arena_id: sui::object::ID,
     timestamp: u64,
 }
 
+/// Event emitted when a battle is completed
 public struct ArenaCompleted has copy, drop {
-    winner_hero_id: ID,
-    loser_hero_id: ID,
-    timestamp: u64,
+    winner_id: sui::object::ID,
+    loser_id: sui::object::ID,
 }
 
-// ========= FUNCTIONS =========
+public fun create_arena(hero: Hero, ctx: &mut sui::tx_context::TxContext) {
 
-public fun create_arena(hero: Hero, ctx: &mut TxContext) {
+    // Create an arena object
+    let arena = Arena {
+        id: sui::object::new(ctx),
+        warrior: hero,
+        owner: sui::tx_context::sender(ctx)
+    };
 
-    // TODO: Create an arena object
-        // Hints:
-        // Use object::new(ctx) for unique ID
-        // Set warrior field to the hero parameter
-        // Set owner to ctx.sender()
-    // TODO: Emit ArenaCreated event with arena ID and timestamp (Don't forget to use ctx.epoch_timestamp_ms(), object::id(&arena))
-    // TODO: Use transfer::share_object() to make it publicly tradeable
-}
-
-#[allow(lint(self_transfer))]
-public fun battle(hero: Hero, arena: Arena, ctx: &mut TxContext) {
+    // Emit ArenaCreated event
+    sui::event::emit(ArenaCreated {
+        arena_id: sui::object::id(&arena),
+        timestamp: sui::tx_context::epoch_timestamp_ms(ctx)
+    });
     
-    // TODO: Implement battle logic
-        // Hints:
-        // Destructure arena to get id, warrior, and owner
-    // TODO: Compare hero.hero_power() with warrior.hero_power()
-        // Hints: 
-        // If hero wins: both heroes go to ctx.sender()
-        // If warrior wins: both heroes go to battle place owner
-    // TODO:  Emit ArenaCompleted event with winner/loser IDs (Don't forget to use object::id(&warrior) or object::id(&hero) ). 
-        // Hints:  
-        // You have to emit this inside of the if else statements
-    // TODO: Delete the battle place ID 
+    // Use transfer::share_object() to make it publicly tradeable
+    sui::transfer::share_object(arena);
 }
 
+public fun battle(hero: Hero, arena: Arena, ctx: &mut sui::tx_context::TxContext) {
+    
+    // Implement battle logic
+    // Destructure arena to get id, warrior, and owner
+    let Arena { id, warrior, owner } = arena;
+
+    // Get object IDs before they are moved/consumed
+    let hero_id = sui::object::id(&hero);
+    let warrior_id = sui::object::id(&warrior);
+
+    // Compare hero.hero_power() with warrior.hero_power()
+    if (hero::hero_power(&hero) > hero::hero_power(&warrior)) {
+        // If hero wins: both heroes go to ctx.sender()
+        sui::transfer::public_transfer(hero, sui::tx_context::sender(ctx));
+        sui::transfer::public_transfer(warrior, sui::tx_context::sender(ctx));
+
+        // Emit ArenaCompleted event
+        sui::event::emit(ArenaCompleted {
+            winner_id: hero_id,
+            loser_id: warrior_id
+        });
+    } else {
+        // If warrior wins: both heroes go to battle place owner
+        sui::transfer::public_transfer(hero, owner);
+        sui::transfer::public_transfer(warrior, owner);
+
+        // Emit ArenaCompleted event
+        sui::event::emit(ArenaCompleted {
+            winner_id: warrior_id,
+            loser_id: hero_id
+        });
+    };
+    
+    // Delete the battle place ID 
+    sui::object::delete(id);
+}

@@ -1,54 +1,57 @@
 module challenge::hero;
 
-use std::string::String;
+use std::string;
 
-// ========= STRUCTS =========
+/// Hero NFT struct
 public struct Hero has key, store {
-    id: UID,
-    name: String,
-    image_url: String,
+    id: sui::object::UID,
+    name: string::String,
+    image_url: string::String,
     power: u64,
 }
 
-public struct HeroMetadata has key, store {
-    id: UID,
+/// Hero metadata for tracking
+public struct HeroMetadata has key {
+    id: sui::object::UID,
+    hero_id: sui::object::ID,
     timestamp: u64,
 }
 
-// ========= FUNCTIONS =========
-
-#[allow(lint(self_transfer))]
-public fun create_hero(name: String, image_url: String, power: u64, ctx: &mut TxContext) {
-    
-    // TODO: Create a new Hero struct with the given parameters
-        // Hints:
-        // Use object::new(ctx) to create a unique ID
-        // Set name, image_url, and power fields
-    // TODO: Transfer the hero to the transaction sender
-    // TODO: Create HeroMetadata and freeze it for tracking
-        // Hints:
-        // Use ctx.epoch_timestamp_ms() for timestamp
-    //TODO: Use transfer::freeze_object() to make metadata immutable
+/// Getter function for hero name
+public fun hero_name(hero: &Hero): string::String {
+    hero.name
 }
 
-// ========= GETTER FUNCTIONS =========
+/// Getter function for hero image URL
+public fun hero_image_url(hero: &Hero): string::String {
+    hero.image_url
+}
 
+/// Getter function for hero power
 public fun hero_power(hero: &Hero): u64 {
     hero.power
 }
 
-#[test_only]
-public fun hero_name(hero: &Hero): String {
-    hero.name
-}
+public fun create_hero(name: string::String, image_url: string::String, power: u64, ctx: &mut sui::tx_context::TxContext) {
+    
+    // Create a new Hero struct with the given parameters
+    let hero = Hero {
+        id: sui::object::new(ctx),
+        name: name,
+        image_url: image_url,
+        power: power
+    };
 
-#[test_only]
-public fun hero_image_url(hero: &Hero): String {
-    hero.image_url
-}
+    // Create HeroMetadata and freeze it for tracking
+    let metadata = HeroMetadata {
+        id: sui::object::new(ctx),
+        hero_id: sui::object::id(&hero), // Get Hero ID before it's moved
+        timestamp: sui::tx_context::epoch_timestamp_ms(ctx)
+    };
+    
+    // Use transfer::freeze_object() to make metadata immutable
+    sui::transfer::freeze_object(metadata);
 
-#[test_only]
-public fun hero_id(hero: &Hero): ID {
-    object::id(hero)
+    // Transfer the hero to the transaction sender
+    sui::transfer::public_transfer(hero, sui::tx_context::sender(ctx));
 }
-
